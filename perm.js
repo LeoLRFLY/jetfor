@@ -18,7 +18,7 @@ window.PERM_TELAS = [
   {k:'freq',     n:'Atividades & Frequências',     d:'Resumo das tarefas', ac:true, so:'v'},
   {k:'docsac',   n:'Documentos da aeronave',       d:'Anexos de cada aeronave', ac:true},
   {k:'geral',    n:'Pasta Geral',                  d:'Documentos da empresa'},
-  {k:'listafrota',n:'Gestão da Frota (MGM 2.9)',   d:'Lista da frota (modelo 8.4.23): criar = incluir aeronave / emitir revisão; excluir = retirar da frota'},
+  {k:'listafrota',n:'Gestão da Frota (MGM 2.9)',   d:'Gerenciamento de Frota (EO / MGM 8.4.23): criar = incluir aeronave / emitir revisão; excluir = retirar da frota'},
   {k:'obrig',    n:'Obrigações MGM (SASC / PMAC)', d:'', so:'v'},
   {k:'sasc',     n:'SASC',                         d:'Confiabilidade, níveis de alerta e RSI'},
   {k:'oficinas', n:'Oficinas & Auditorias',        d:'Oficinas, inspetores, MGM e auditorias'},
@@ -168,6 +168,10 @@ const PERM_GUARDS = {
   lfIncluir:          ()=>['listafrota','c'],
   lfRetirar:          ()=>['listafrota','x'],
   lfReincluir:        ()=>['listafrota','c'],
+  lfSalvarEO:         ()=>['listafrota','e'],
+  lfManter:           ()=>['listafrota','e'],
+  lfCorrigirMat:      ()=>['listafrota','e'],
+  lfIncluirEO:        ()=>['listafrota','c'],
   abrirImportarMapa:  ()=>['mapa','e',_cur()],
   // Importar substitui tudo: só admin
   importJSON:         ()=>['_admin','x']
