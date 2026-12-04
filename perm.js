@@ -120,6 +120,10 @@ const PERM_GUARDS = {
   registrarOS:        ()=>['mapa','c',_cur()],
   salvarOSedit:       ()=>['mapa','e',_cur()],
   excluirOS:          ()=>['mapa','x',_cur()],
+  novaAbaDA:          ()=>['mapa','c',_cur()],
+  criarAbaDA:         ()=>['mapa','c',_cur()],
+  renomearAbaDA:      ()=>['mapa','e',_cur()],
+  excluirAbaDA:       ()=>['mapa','x',_cur()],
   saveDA:             ()=>['mapa', (typeof DACTX!=='undefined' && DACTX.idx>=0)?'e':'c', _cur()],
   deleteDA:           ()=>['mapa','x',_cur()],
   limparRodapes:      ()=>['mapa','x',_cur()],
@@ -197,9 +201,9 @@ function permInstallGuards(){
 // ---------- esconder o que a pessoa não pode usar ----------
 // Para cada tela/ação: elementos escondidos quando NÃO há a permissão.
 const PERM_HIDE = {
-  'mapa-c': ['#btnAdd','#f_grupoNew','#btnOS','#osReg','#daNew'],
-  'mapa-e': ['#btnXlsImport','#tbody [data-edit]','.grpedit','#f_troca','#btnBaixa','#baixaOk','#mapa-sheet [data-daedit]','.newbtn'],
-  'mapa-x': ['#btnDelete','.grpdel','#osDel','#mapa-sheet [data-dadel]','#daLimpar','#mapa-sheet [data-bxdel]','#mapa-sheet [data-del]'],
+  'mapa-c': ['#mapaTabSel option[value="__nova"]','#btnAdd','#f_grupoNew','#btnOS','#osReg','#daNew'],
+  'mapa-e': ['#btnXlsImport','#tbody [data-edit]','.grpedit','#f_troca','#btnBaixa','#baixaOk','#daAbaRen','#mapa-sheet [data-daedit]','.newbtn'],
+  'mapa-x': ['#daAbaDel','#btnDelete','.grpdel','#osDel','#mapa-sheet [data-dadel]','#daLimpar','#mapa-sheet [data-bxdel]','#mapa-sheet [data-del]'],
   'frota-c':['#btnAddAc'],
   'frota-e':['.hm-menu [data-edit]','#acOk'],
   'frota-x':['.hm-menu [data-del]','#acDelete'],

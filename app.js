@@ -1925,9 +1925,13 @@ function daRowNormalize(r){
   if(r.c){ const o={}; DA_KEYS.forEach((k,i)=>o[k]=r.c[i]!=null?r.c[i]:''); return o; }
   return r;
 }
-function daSheetCat(k){ return {celula:'celula',m1:'motor1',m2:'motor2',h1:'helice1',h2:'helice2'}[k]||'celula'; }
+function daSheetCat(k){
+  // v85: abas criadas pelo usuário guardam a parte (cat): celula, motorN, heliceN, apu
+  const sh=cur()&&cur().da&&cur().da.sheets&&cur().da.sheets[k]; if(sh&&sh.cat) return sh.cat;
+  return {celula:'celula',m1:'motor1',m2:'motor2',h1:'helice1',h2:'helice2'}[k]||'celula'; }
 function daBaseOptions(k){
   const cat=daSheetCat(k);
+  if(cat==='apu') return [['apu_horas','APU · Horas'],['calendario','Somente calendário']];
   if(cat==='celula') return [['celula_horas','FH · Horas'],['celula_ciclos','FC · Ciclos'],['celula_pousos','Pousos']].concat((typeof hrTemApu==='function'&&hrTemApu(STATE.currentAC))?[['apu_horas','APU · Horas']]:[]).concat([['calendario','Somente calendário']]);
   if(cat.indexOf('motor')===0) return [[cat+'_tsn','FH · TSN'],[cat+'_tso','FH · TSO'],[cat+'_csn','FC · CSN'],[cat+'_cso','FC · CSO'],['calendario','Somente calendário']];
   return [[cat+'_tsn','FH · TSN'],[cat+'_tso','FH · TSO'],['calendario','Somente calendário']];
@@ -1938,7 +1942,9 @@ function renderMapaSheet(k){
   sh.rows=(sh.rows||[]).map(daRowNormalize);
   let h=`<div class="panel"><h2><span class="tag">${esc((sh.title||'DA').split('—')[0].trim())}</span> ${esc(sh.title||'DA')} — ${esc(STATE.currentAC)}</h2><div class="pbody">`;
   if(sh.stale) h+=`<div class="stale">⚠ Esta aba veio do Excel como template (dados de outra aeronave). Edite/limpe conforme as DAs reais.</div>`;
-  h+=`<button class="btn g sm no-print" id="daNew" style="margin-bottom:10px">➕ Nova DA</button> <button class="btn o sm no-print" id="daLimpar" style="margin-bottom:10px">🧹 Limpar rodapés do template</button>`;
+  const _nDA=(sh.rows||[]).filter(r=>r&&r.sec===undefined).length;
+  h+=`<button class="btn g sm no-print" id="daNew" style="margin-bottom:10px">➕ Nova DA</button> <button class="btn o sm no-print" id="daLimpar" style="margin-bottom:10px">🧹 Limpar rodapés do template</button>
+    <span class="daabaacts no-print"><button class="btn o sm" id="daAbaRen" style="margin-bottom:10px" title="Mudar o nome desta aba">✎ Renomear aba</button>${_nDA?'':' <button class="btn o sm" id="daAbaDel" style="margin-bottom:10px;color:var(--od)" title="Só aparece quando a aba está vazia">🗑 Excluir aba</button>'}</span>`;
   const NC=DA.cols.length;
   h+=`<div class="tblwrap"><table class="da datab"><thead><tr><th>#</th>${DA.cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th class="no-print">Ações</th></tr></thead><tbody>`;
   let nr=0;
@@ -1961,6 +1967,8 @@ function renderMapaSheet(k){
   h+=`</tbody></table></div></div></div>`;
   $('#mapa-sheet').innerHTML=h;
   $('#daNew').addEventListener('click',()=>openDA(k,null));
+  const _ren=$('#daAbaRen'); if(_ren) _ren.addEventListener('click',()=>renomearAbaDA(k));
+  const _del=$('#daAbaDel'); if(_del) _del.addEventListener('click',()=>excluirAbaDA(k));
   const dl=$('#daLimpar'); if(dl) dl.addEventListener('click',()=>limparRodapes(k));
   $('#mapa-sheet').querySelectorAll('[data-daedit]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openDA(k,+b.dataset.daedit);}));
   $('#mapa-sheet').querySelectorAll('[data-dadel]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();deleteDA(k,+b.dataset.dadel);}));
@@ -2078,6 +2086,7 @@ function renderICA(){
   $('#mapa-sheet').querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openModal(b.dataset.edit)));
 }
 function selectMapaSubtab(k){
+  window._mapaSubAtual=k;
   const inMenu=(k!=='hist'&&k!=='docs');
   document.querySelectorAll('#mapaSubtabs .subtab').forEach(b=>b.classList.toggle('active',b.dataset.sheet===k));
   const grp=document.querySelector('#mapaSubtabs .subgrp'); if(grp) grp.classList.toggle('active',inMenu);
@@ -2090,6 +2099,71 @@ function selectMapaSubtab(k){
   else { $('#mapa-main').style.display='none'; renderMapaSheet(k); $('#mapa-sheet').style.display=''; }
   window.scrollTo(0,0);
 }
+// ---------- v85: abas de DA / Boletins criadas pelo usuário ----------
+function _daPartes(){
+  const a=(cur()&&cur().aeronave)||{}; const nM=a.nMotores!=null?a.nMotores:2, nH=a.nHelices!=null?a.nHelices:0;
+  const p=[['celula','Célula']];
+  for(let i=1;i<=nM;i++) p.push(['motor'+i,'Motor '+i]);
+  for(let i=1;i<=nH;i++) p.push(['helice'+i,'Hélice '+i]);
+  if(typeof hrTemApu==='function' && hrTemApu(STATE.currentAC)) p.push(['apu','APU']);
+  p.push(['outro','Outra (nome livre)']);
+  return p;
+}
+function _daColsPadrao(){ const A=window.JETFOR_ACMAPS||{}; for(const k in A){ if(A[k]&&A[k].da&&A[k].da.cols&&A[k].da.cols.length) return JSON.parse(JSON.stringify(A[k].da.cols)); } return ['Nº','Sinopse','BS','Cat.','Freq.','Data','TSN','TSO','R. Primário','Disp.','Exec.','Venc.','Obs.','Cad/Pág','Cumprido']; }
+function novaAbaDA(){
+  let ov=$('#daAbaOverlay');
+  if(!ov){ ov=document.createElement('div'); ov.className='overlay'; ov.id='daAbaOverlay'; document.body.appendChild(ov); }
+  const partes=_daPartes();
+  ov.innerHTML=`<div class="modal" role="dialog" aria-labelledby="daAbaTit" style="width:480px;max-width:100%">
+    <h3 id="daAbaTit">Nova aba · ${esc(STATE.currentAC)}</h3>
+    <div class="mbody">
+      <div class="fld full"><label>Tipo</label><select id="dab_tipo"><option value="DA">DA (Diretriz de Aeronavegabilidade / AD / CF)</option><option value="Boletins">Boletins (SB / ASB)</option></select></div>
+      <div class="fld full"><label>Parte da aeronave</label><select id="dab_parte">${partes.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select>
+        <span class="hint">As DAs repetitivas desta aba vencem pelos contadores desta parte.</span></div>
+      <div class="fld full" id="dab_livreF" style="display:none"><label>Nome da parte</label><input id="dab_livre" placeholder="Ex.: Trem de pouso, Aviônicos"></div>
+      <div class="fld full"><label>Nome da aba</label><input id="dab_nome"></div>
+      <div class="hint" id="dab_aviso" style="color:var(--od)"></div>
+    </div>
+    <div class="mfoot"><span></span><div><button class="btn o" type="button" id="dab_cancel">Cancelar</button><button class="btn p" type="button" id="dab_ok">Criar aba</button></div></div>
+  </div>`;
+  ov.classList.add('show');
+  const nomeAuto=()=>{ const t=$('#dab_tipo').value, pv=$('#dab_parte').value; const pl= pv==='outro' ? ($('#dab_livre').value.trim()||'…') : (partes.find(x=>x[0]===pv)||['',''])[1]; return t+' — '+pl; };
+  let editado=false;
+  const upd=()=>{ $('#dab_livreF').style.display=$('#dab_parte').value==='outro'?'':'none'; if(!editado) $('#dab_nome').value=nomeAuto(); };
+  $('#dab_tipo').onchange=upd; $('#dab_parte').onchange=upd; $('#dab_livre').oninput=upd;
+  $('#dab_nome').oninput=()=>{ editado=true; };
+  $('#dab_cancel').onclick=()=>ov.classList.remove('show');
+  $('#dab_ok').onclick=()=>criarAbaDA($('#dab_tipo').value, $('#dab_parte').value, $('#dab_nome').value.trim());
+  upd(); setTimeout(()=>$('#dab_tipo').focus(),50);
+}
+function criarAbaDA(tipo, parte, nome){
+  const m=cur(); if(!m) return;
+  if(!nome || /…$/.test(nome)){ $('#dab_aviso').textContent='Dê um nome para a aba.'; return; }
+  m.da = m.da && m.da.sheets ? m.da : {cols:(m.da&&m.da.cols&&m.da.cols.length)?m.da.cols:_daColsPadrao(), sheets:{}};
+  if(!m.da.cols||!m.da.cols.length) m.da.cols=_daColsPadrao();
+  const existe=Object.keys(m.da.sheets).some(k=>normName(m.da.sheets[k].title||k)===normName(nome));
+  if(existe){ $('#dab_aviso').textContent='Já existe uma aba com esse nome nesta aeronave.'; return; }
+  const k='u'+Date.now().toString(36);
+  m.da.sheets[k]={title:nome, cat:(parte==='outro'?'celula':parte), tipoAba:tipo, criadaPor:((window.CURRENT_USER||{}).nome||''), criadaEm:new Date().toISOString(), rows:[]};
+  $('#daAbaOverlay').classList.remove('show');
+  buildMapaSubtabs(); selectMapaSubtab(k); saveAll();
+  toast('✔ Aba "'+nome+'" criada'); logAction('Criou aba de DA/Boletim', STATE.currentAC+' · '+nome);
+}
+function renomearAbaDA(k){
+  const sh=cur().da&&cur().da.sheets[k]; if(!sh) return;
+  const novo=window.prompt('Novo nome da aba:', sh.title||''); if(novo==null) return;
+  const n=novo.trim(); if(!n){ toast('O nome não pode ficar vazio'); return; }
+  if(Object.keys(cur().da.sheets).some(x=>x!==k && normName(cur().da.sheets[x].title||x)===normName(n))){ toast('Já existe uma aba com esse nome'); return; }
+  const ant=sh.title; sh.title=n; buildMapaSubtabs(); selectMapaSubtab(k); saveAll();
+  logAction('Renomeou aba de DA/Boletim', STATE.currentAC+' · '+(ant||k)+' → '+n);
+}
+function excluirAbaDA(k){
+  const sh=cur().da&&cur().da.sheets[k]; if(!sh) return;
+  if((sh.rows||[]).some(r=>r&&r.sec===undefined)){ toast('Só dá para excluir aba vazia. Exclua as DAs primeiro.'); return; }
+  if(!window.confirm('Excluir a aba "'+(sh.title||k)+'"? Ela está vazia.')) return;
+  delete cur().da.sheets[k]; buildMapaSubtabs(); selectMapaSubtab('mapa'); saveAll();
+  toast('🗑 Aba excluída'); logAction('Excluiu aba de DA/Boletim (vazia)', STATE.currentAC+' · '+(sh.title||k));
+}
 function buildMapaSubtabs(){
   const da=cur().da||{sheets:{}}; const bar=$('#mapaSubtabs');
   const temICA=(cur().tarefas||[]).some(t=>t.categoria==='ica');
@@ -2099,11 +2173,11 @@ function buildMapaSubtabs(){
   Object.keys(da.sheets||{}).forEach(k=>{ const sh=da.sheets[k]; const n=(sh.rows&&sh.rows.length)||0; opts+=`<option value="${esc(k)}">${esc(sh.title||k)}${n?'':' (vazio)'}</option>`; });
   bar.innerHTML =
     '<span class="subgrp active"><span class="subgrp-lbl">🔧 Mapa de Manutenção</span>'+
-    '<select id="mapaTabSel" class="subsel" title="escolha o mapa ou a aba de DA/boletim">'+opts+'</select></span>'+
+    '<select id="mapaTabSel" class="subsel" title="escolha o mapa ou a aba de DA/boletim">'+opts+'<option value="__nova">➕ Nova aba de DA / Boletim…</option></select></span>'+
     '<button class="subtab" data-sheet="hist">🗂 Histórico de O.S.</button>'+
     '<button class="subtab" data-sheet="baixas">✅ Baixas</button>'+
     '<button class="subtab" data-sheet="docs">📁 Documentos</button>';
-  const sel=$('#mapaTabSel'); if(sel) sel.addEventListener('change',()=>selectMapaSubtab(sel.value));
+  const sel=$('#mapaTabSel'); if(sel){ sel.addEventListener('change',()=>{ if(sel.value==='__nova'){ const a=window._mapaSubAtual; sel.value=(a && sel.querySelector('option[value="'+CSS.escape(a)+'"]'))?a:'mapa'; novaAbaDA(); return; } selectMapaSubtab(sel.value); }); }
   bar.querySelectorAll('.subtab').forEach(b=>b.addEventListener('click',()=>selectMapaSubtab(b.dataset.sheet)));
 }
 // ---------- trocar de aeronave ----------
