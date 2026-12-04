@@ -131,6 +131,9 @@ const PERM_GUARDS = {
   saveCountersCloud:  a=>['mapa','e',a[0]||_cur()],
   // v83: atualizar horas pelo card da aeronave
   horasSalvar:        a=>['horas','e',a[0]],
+  // v86: criar mapa de aeronave nova (só quem cria no Mapa e vê todas as aeronaves)
+  abrirCriarMapa:     ()=>['frota','c'],
+  criarMapaSalvar:    ()=>['frota','c'],
   // cadastro de aeronaves (cards da Início)
   openAcModal:        a=>['frota', a[0]==null?'c':'e'],
   saveAcModal:        ()=>['frota', (typeof acEditIdx!=='undefined' && acEditIdx!=null)?'e':'c'],
@@ -204,7 +207,7 @@ const PERM_HIDE = {
   'mapa-c': ['#mapaTabSel option[value="__nova"]','#btnAdd','#f_grupoNew','#btnOS','#osReg','#daNew'],
   'mapa-e': ['#btnXlsImport','#tbody [data-edit]','.grpedit','#f_troca','#btnBaixa','#baixaOk','#daAbaRen','#mapa-sheet [data-daedit]','.newbtn'],
   'mapa-x': ['#daAbaDel','#btnDelete','.grpdel','#osDel','#mapa-sheet [data-dadel]','#daLimpar','#mapa-sheet [data-bxdel]','#mapa-sheet [data-del]'],
-  'frota-c':['#btnAddAc'],
+  'frota-c':['#btnAddAc','[data-criarmapa]'],
   'frota-e':['.hm-menu [data-edit]','#acOk'],
   'frota-x':['.hm-menu [data-del]','#acDelete'],
   'sasc-c': ['[onclick^="confiabAdd"]','[onclick^="cfLoteRegistrar"]','[onclick^="cfLoteAddLinha"]','[onclick^="cfLoteDelLinha"]'],

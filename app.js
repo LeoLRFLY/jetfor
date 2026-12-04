@@ -168,7 +168,7 @@ function loadCloudData(){
   // dados gerais (frota/hoje)
   acDoc('_geral').get().then(snap=>{
     if(!snap.exists){ if(typeof podeAlterar==='function' && !podeAlterar('mapa')) return; acDoc('_geral').set({frota:STATE.frota,hoje:STATE.hoje,osProx:(STATE.osProx||{}),docsGeral:(STATE.docsGeral||[]),updatedAt:new Date().toISOString()}); }
-    else { const d=snap.data()||{}; if(d.osProx) STATE.osProx=d.osProx; if(d.docsGeral) STATE.docsGeral=d.docsGeral; if(d.docCatsGeral) STATE.docCatsGeral=d.docCatsGeral; if(Array.isArray(d.confiab)) STATE.confiab=d.confiab; if(d.confiabCfg) STATE.confiabCfg=d.confiabCfg; if(d.rsiEnvios){ STATE.rsiEnvios=d.rsiEnvios; if($('#view-inicio').dataset.done) drawFleet(); } if(d.frota){ STATE.frota=d.frota; if($('#view-inicio').dataset.done) drawFleet(); } if($('#view-geral') && $('#view-geral').style.display!=='none') renderDocsGeral(); const cv=$('#view-confiab'); if(cv && cv.style.display!=='none') renderConfiabList(); }
+    else { const d=snap.data()||{}; if(d.osProx) STATE.osProx=d.osProx; if(d.docsGeral) STATE.docsGeral=d.docsGeral; if(d.docCatsGeral) STATE.docCatsGeral=d.docCatsGeral; if(Array.isArray(d.confiab)) STATE.confiab=d.confiab; if(d.confiabCfg) STATE.confiabCfg=d.confiabCfg; if(d.rsiEnvios){ STATE.rsiEnvios=d.rsiEnvios; if($('#view-inicio').dataset.done) drawFleet(); } if(d.frota){ STATE.frota=d.frota; if($('#view-inicio').dataset.done) drawFleet(); if(typeof carregarMapasExtras==='function') carregarMapasExtras(); } if($('#view-geral') && $('#view-geral').style.display!=='none') renderDocsGeral(); const cv=$('#view-confiab'); if(cv && cv.style.display!=='none') renderConfiabList(); }
   }).catch(()=>{});
   acDoc('_oficinas').get().then(snap=>{
     if(snap.exists){ const d=snap.data()||{}; if(d.oficinas){ STATE.oficinas=d.oficinas; if($('#view-oficinas').style.display!=='none') renderOficinas(); } }
@@ -1473,7 +1473,8 @@ function drawFleet(){
   const vis= F==='fora' ? foraRows : sorted.filter(r=> F==='att'?(r.sev==='od'||r.sev==='wn') : F==='sasc'? !!r.f.sasc : true).concat(F==='all'?foraRows:[]);
   const card=r=>{
     const f=r.f, s=r.s, i=r.i;
-    const st = r.sev==='fora' ? '<span class="hm-st na">Fora da frota</span>' : r.sev==='na' ? `<span class="hm-st na">${f.mapa?'Sem tarefas':'Sem mapa'}</span>`
+    const temMapa=!!(f.mapa&&STATE.acmaps[f.mapa]);
+    const st = r.sev==='fora' ? '<span class="hm-st na">Fora da frota</span>' : r.sev==='na' ? `<span class="hm-st na">${temMapa?'Sem tarefas':'Sem mapa'}</span>`
       : r.sev==='od' ? `<span class="hm-st od">${s.od} vencida${s.od>1?'s':''}</span>`
       : r.sev==='wn' ? `<span class="hm-st wn">${s.wn} próxima${s.wn>1?'s':''}</span>`
       : '<span class="hm-st ok">Em dia</span>';
@@ -1483,9 +1484,10 @@ function drawFleet(){
       <div class="hm-legend"><span><b>${s.od}</b> vencidas</span><span><b>${s.wn}</b> próximas</span><span><b>${s.ok}</b> em dia</span></div>
       ${s.prox?`<div class="hm-next"><div><div class="lbl">Próximo vencimento</div><div class="what">${esc(s.prox.t.nome||'')}</div></div><div class="val ${s.prox.st}">${_fmtDisp(s.prox.u)}</div></div>`:''}
       <div class="hm-open">Abrir mapa de manutenção →</div>`
-      : `<div class="hm-nomap">${f.mapa?'Mapa sem tarefas cadastradas.':'Mapa ainda não cadastrado. Cadastre para acompanhar os vencimentos desta aeronave.'}</div>`;
+      : (f.mapa&&STATE.acmaps[f.mapa]) ? `<div class="hm-nomap">Mapa criado, ainda sem tarefas. Abra o mapa para cadastrar as tarefas ou importar a planilha.</div><div class="hm-open">Abrir mapa de manutenção →</div>`
+      : `<div class="hm-nomap">Mapa ainda não cadastrado. Cadastre para acompanhar os vencimentos desta aeronave.</div>${typeof mnCardHtml==='function'?mnCardHtml(f,i):''}`;
     const foraTxt = f.fora ? `<div class="hm-nomap hm-foratxt">Aeronave fora da frota${f.fora.data?' desde '+esc(fmtDate(new Date(f.fora.data+'T00:00:00'))):''}${f.fora.rev?' (Gestão da Frota, rev. '+esc(f.fora.rev)+')':''}. O mapa e o histórico continuam guardados.</div>` : '';
-    return `<article class="hm-ac ${s?'clik':''}${f.fora?' hm-fora':''}" tabindex="0" data-i="${i}" data-sev="${r.sev}" aria-label="${esc(f.mat)}, ${esc(f.modelo)}${f.fora?', fora da frota':''}">
+    return `<article class="hm-ac ${(s||temMapa)?'clik':''}${f.fora?' hm-fora':''}" tabindex="0" data-i="${i}" data-sev="${r.sev}" aria-label="${esc(f.mat)}, ${esc(f.modelo)}${f.fora?', fora da frota':''}">
       <div class="hd"><div><div class="mat">${esc(f.mat)}</div><div class="model">${esc(f.modelo)}</div></div>
         <div class="hdr-right">${st}<button class="hm-kebab no-print" type="button" aria-label="Opções da ${esc(f.mat)}" aria-haspopup="menu">⋯</button>
           <div class="hm-menu" role="menu" hidden><button type="button" role="menuitem" data-edit="${i}">✎ Editar aeronave</button><button type="button" role="menuitem" class="danger" data-del="${i}">🗑 Remover aeronave</button></div></div></div>
@@ -1502,6 +1504,7 @@ function drawFleet(){
     c.addEventListener('click',e=>{
       if(e.target.closest('.hm-kebab')){ const m=c.querySelector('.hm-menu'); const was=m.hidden; closeMenus(); m.hidden=!was; return; }
       const hb=e.target.closest('[data-horas]'); if(hb){ closeMenus(); abrirHoras(+hb.dataset.horas); return; }
+      const cm=e.target.closest('[data-criarmapa]'); if(cm){ closeMenus(); abrirCriarMapa(+cm.dataset.criarmapa); return; }
       const ed=e.target.closest('[data-edit]'); if(ed){ closeMenus(); openAcModal(+ed.dataset.edit); return; }
       const dl=e.target.closest('[data-del]'); if(dl){ closeMenus(); delAc(+dl.dataset.del); return; }
       if(e.target.closest('details')) return;
