@@ -236,7 +236,7 @@ function usuConvidar(){
   setTimeout(()=>{ const e=document.getElementById('pmNome'); if(e) e.focus(); },50);
 }
 function _usuPermLimpa(S){
-  const perm={}; PERM_TELAS.forEach(t=>{ if(t.adm) return; perm[t.k]={v:!!S.p[t.k].v,c:!t.so&&!!S.p[t.k].c,e:!t.so&&!!S.p[t.k].e,x:!t.so&&!!S.p[t.k].x}; });
+  const perm={}; PERM_TELAS.forEach(t=>{ if(t.adm) return; perm[t.k]={v:!!S.p[t.k].v,c:permOpOk(t,'c')&&!!S.p[t.k].c,e:permOpOk(t,'e')&&!!S.p[t.k].e,x:permOpOk(t,'x')&&!!S.p[t.k].x}; });
   return perm;
 }
 async function _usuChamarConvite(dados){
@@ -283,7 +283,7 @@ function _usuDrawPerm(){
   const linha=t=>{
     const fixo=t.adm||adm;
     return `<tr><td style="text-align:left">${_h(t.n)}${t.ac?' <span class="basetag">por aeronave</span>':''}${t.d?`<div class="hint">${_h(t.d)}</div>`:''}</td>${PERM_OPS.map(o=>{
-      if(t.so && o!=='v') return '<td style="color:#aab">—</td>';
+      if(!permOpOk(t,o)) return '<td style="color:#aab">—</td>';
       const on = adm ? true : (t.adm ? false : !!S.p[t.k][o]);
       return `<td><input type="checkbox" data-t="${t.k}" data-o="${o}"${on?' checked':''}${(fixo||tr)?' disabled':''} aria-label="${_h(t.n)}: ${({v:'ver',c:'criar',e:'editar',x:'excluir'})[o]}"></td>`; }).join('')}</tr>`; };
   const todas=adm||S.acs==='todas', mats=_usuMats();
@@ -341,7 +341,7 @@ function usuSalvarPerm(){
     return;
   }
   const adm=S.modelo==='admin';
-  const perm={}; PERM_TELAS.forEach(t=>{ if(t.adm) return; perm[t.k]={v:!!S.p[t.k].v,c:!t.so&&!!S.p[t.k].c,e:!t.so&&!!S.p[t.k].e,x:!t.so&&!!S.p[t.k].x}; });
+  const perm={}; PERM_TELAS.forEach(t=>{ if(t.adm) return; perm[t.k]={v:!!S.p[t.k].v,c:permOpOk(t,'c')&&!!S.p[t.k].c,e:permOpOk(t,'e')&&!!S.p[t.k].e,x:permOpOk(t,'x')&&!!S.p[t.k].x}; });
   const rec={ papel:S.modelo, perm:perm, acs:(adm?'todas':S.acs), notifEmail:S.notif, ativo:S.st==='ativo',
     bloqueadoEm:(S.st==='bloqueado'?(((window._USU_CACHE||{})[S.uid]||{}).bloqueadoEm||new Date().toISOString()):null),
     permAlteradoEm:new Date().toISOString(), permAlteradoPor:window.CURRENT_USER.nome||window.CURRENT_USER.email||'' };

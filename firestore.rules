@@ -80,6 +80,9 @@ service cloud.firestore {
       allow update: if !(doc in ['_geral','_oficinas']) && acOk(doc)
                     && (!mudou().hasAny(camposDocs()) || alt('docsac'))
                     && (mudou().difference(camposDocs().toSet().union(['updatedAt'].toSet())).size() == 0 || alt('mapa'));
+      // v83: "Atualizar horas" pelo card da aeronave: só contadores + histórico de horas
+      allow update: if !(doc in ['_geral','_oficinas']) && acOk(doc) && alt('horas')
+                    && mudou().difference(['contadores','horasHist','updatedAt'].toSet()).size() == 0;
 
       allow delete: if admin();
     }

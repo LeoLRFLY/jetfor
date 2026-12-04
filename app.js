@@ -20,7 +20,8 @@ const BASE_LABEL = {
   helice1_tsn:'Hélice 1 · TSN', helice1_tso:'Hélice 1 · TSO', helice2_tsn:'Hélice 2 · TSN', helice2_tso:'Hélice 2 · TSO',
   // legados (mantidos p/ compatibilidade de exibição)
   motor1_horas:'Motor 1 · h', motor1_ciclos:'Motor 1 · ciclos', motor2_horas:'Motor 2 · h', motor2_ciclos:'Motor 2 · ciclos',
-  helice1_horas:'Hélice 1 · h', helice2_horas:'Hélice 2 · h', helice_horas:'Hélice · h', calendario:'Calendário'
+  helice1_horas:'Hélice 1 · h', helice2_horas:'Hélice 2 · h', helice_horas:'Hélice · h', calendario:'Calendário',
+  apu_horas:'APU · h'
 };
 function baseUnit(base){
   if(!base||base==='calendario') return '';
@@ -122,7 +123,7 @@ async function saveAll(){
         mapaG:podeAlterar('mapa'), frota:podeAlterar('frota'), of:podeAlterar('oficinas')
       }:{mapa:true,docs:true,geral:true,mapaG:true,frota:true,of:true};
       // documento da aeronave
-      const fMapa={aeronave:m.aeronave,contadores:m.contadores,tarefas:m.tarefas,da:m.da,osHistorico:(m.osHistorico||[]),grupos:(m.grupos||[]),baixas:(m.baixas||[])};
+      const fMapa={aeronave:m.aeronave,contadores:m.contadores,tarefas:m.tarefas,da:m.da,osHistorico:(m.osHistorico||[]),grupos:(m.grupos||[]),baixas:(m.baixas||[]),horasHist:(m.horasHist||[])};
       const fDocs={docs:(m.docs||[]),docCatsExtra:(m.docCatsExtra||[])};
       if(P.mapa && P.docs) await acDoc(ac).set(Object.assign({},fMapa,fDocs,{updatedAt:now}));
       else if(P.mapa) await acDoc(ac).update(Object.assign({},fMapa,{updatedAt:now}));
@@ -192,6 +193,7 @@ function seedAllAC(){
         if(d.contadores) m.contadores=d.contadores;
         if(d.tarefas) m.tarefas=d.tarefas;
         if(d.da) m.da=d.da;
+        if(d.horasHist) m.horasHist=d.horasHist;
         applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac);
         persistMicca(ac);
         if($('#view-inicio').dataset.done) drawFleet();
@@ -219,6 +221,7 @@ function subscribeAC(ac){
     if(d.docCatsExtra) m.docCatsExtra=d.docCatsExtra;
     if(d.grupos) m.grupos=d.grupos;
     if(d.baixas) m.baixas=d.baixas;
+    if(d.horasHist) m.horasHist=d.horasHist;
     applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac);
     persistMicca(ac);
     if(ac===STATE.currentAC){ STATE.contadores=m.contadores; STATE.tarefas=m.tarefas; renderCounters(); renderTable(); }
@@ -385,6 +388,8 @@ function buildCounterGroups(){
   const mcols=['#1c5bb8','#b8631c','#2E7D32','#8a3ffa'];
   for(let i=1;i<=nM;i++) groups.push({key:'motor'+i,dot:mcols[(i-1)%4],title:'Motor '+i,fields:[['motor'+i+'_tsn','TSN (h)'],['motor'+i+'_tso','TSO (h)'],['motor'+i+'_csn','CSN'],['motor'+i+'_cso','CSO']]});
   for(let i=1;i<=nH;i++) groups.push({key:'helice'+i,dot:'#6b3fa0',title:'Hélice '+i,fields:[['helice'+i+'_tsn','TSN (h)'],['helice'+i+'_tso','TSO (h)']]});
+  // v83: APU com horas próprias (não segue a célula)
+  if(typeof hrTemApu==='function' && hrTemApu(STATE.currentAC)) groups.push({key:'apu',dot:'#8a6d1c',title:'APU',fields:[['apu_horas','Horas (h)']]});
   return groups;
 }
 function renderCounters(){
@@ -1071,9 +1076,11 @@ let editingId=null;
 function catUnitOptions(cat){
   if(cat==='motor') return [['tsn','FH · TSN (horas)'],['tso','FH · TSO (horas)'],['csn','FC · CSN (ciclos)'],['cso','FC · CSO (ciclos)'],['','— só calendário']];
   if(cat==='helice') return [['tsn','FH · TSN (horas)'],['tso','FH · TSO (horas)'],['','— só calendário']];
-  return [['horas','FH · Horas'],['ciclos','FC · Ciclos'],['pousos','Pousos'],['','— só calendário']];
+  const o=[['horas','FH · Horas'],['ciclos','FC · Ciclos'],['pousos','Pousos']];
+  if(typeof hrTemApu==='function' && hrTemApu(STATE.currentAC)) o.push(['apu_horas','APU · Horas']);
+  return o.concat([['','— só calendário']]);
 }
-function deriveBase(cat,unit,idx){ if(!unit) return 'calendario'; if(cat==='celula') return 'celula_'+unit; return cat+idx+'_'+unit; }
+function deriveBase(cat,unit,idx){ if(!unit) return 'calendario'; if(unit==='apu_horas') return 'apu_horas'; if(cat==='celula') return 'celula_'+unit; return cat+idx+'_'+unit; }
 // tipoVenc a partir da base (para o modo Vencimento)
 function deriveTipoVenc(base){
   if(!base) return null;
@@ -1093,6 +1100,7 @@ function parseBaseToCatUnit(base){
   let m;
   if(!base||base==='calendario') return {cat:'celula',unit:'',idx:1};
   if((m=/^celula_(horas|ciclos|pousos)$/.exec(base))) return {cat:'celula',unit:m[1],idx:1};
+  if(base==='apu_horas') return {cat:'celula',unit:'apu_horas',idx:1};
   if((m=/^motor(\d+)_(tsn|tso|csn|cso)$/.exec(base))) return {cat:'motor',unit:m[2],idx:+m[1]};
   if((m=/^helice(\d+)_(tsn|tso)$/.exec(base))) return {cat:'helice',unit:m[2],idx:+m[1]};
   if((m=/^motor(\d+)_horas$/.exec(base))) return {cat:'motor',unit:'tsn',idx:+m[1]};
@@ -1460,6 +1468,7 @@ function drawFleet(){
         <div class="hdr-right">${st}<button class="hm-kebab no-print" type="button" aria-label="Opções da ${esc(f.mat)}" aria-haspopup="menu">⋯</button>
           <div class="hm-menu" role="menu" hidden><button type="button" role="menuitem" data-edit="${i}">✎ Editar aeronave</button><button type="button" role="menuitem" class="danger" data-del="${i}">🗑 Remover aeronave</button></div></div></div>
       ${foraTxt}<div class="hm-tags"><span class="hm-tag ${f.sasc?'sasc':''}">${f.sasc?'SASC':'Não-SASC'}</span><span class="hm-tag mono">RBAC ${esc(f.enq)}</span></div>
+      ${typeof hrCardHtml==='function'?hrCardHtml(f,i):''}
       ${body}
       <details class="hm-det"><summary>Detalhes técnicos</summary><dl><dt>TCDS</dt><dd>${esc(f.tcds)}</dd><dt>Assentos (excl. piloto)</dt><dd>${esc(f.assentos)}</dd><dt>Observação</dt><dd>${esc(f.obs)}</dd></dl></details>
     </article>`;
@@ -1470,6 +1479,7 @@ function drawFleet(){
   $('#dashFleet').querySelectorAll('.hm-ac').forEach(c=>{
     c.addEventListener('click',e=>{
       if(e.target.closest('.hm-kebab')){ const m=c.querySelector('.hm-menu'); const was=m.hidden; closeMenus(); m.hidden=!was; return; }
+      const hb=e.target.closest('[data-horas]'); if(hb){ closeMenus(); abrirHoras(+hb.dataset.horas); return; }
       const ed=e.target.closest('[data-edit]'); if(ed){ closeMenus(); openAcModal(+ed.dataset.edit); return; }
       const dl=e.target.closest('[data-del]'); if(dl){ closeMenus(); delAc(+dl.dataset.del); return; }
       if(e.target.closest('details')) return;
@@ -1896,7 +1906,7 @@ function daRowNormalize(r){
 function daSheetCat(k){ return {celula:'celula',m1:'motor1',m2:'motor2',h1:'helice1',h2:'helice2'}[k]||'celula'; }
 function daBaseOptions(k){
   const cat=daSheetCat(k);
-  if(cat==='celula') return [['celula_horas','FH · Horas'],['celula_ciclos','FC · Ciclos'],['celula_pousos','Pousos'],['calendario','Somente calendário']];
+  if(cat==='celula') return [['celula_horas','FH · Horas'],['celula_ciclos','FC · Ciclos'],['celula_pousos','Pousos']].concat((typeof hrTemApu==='function'&&hrTemApu(STATE.currentAC))?[['apu_horas','APU · Horas']]:[]).concat([['calendario','Somente calendário']]);
   if(cat.indexOf('motor')===0) return [[cat+'_tsn','FH · TSN'],[cat+'_tso','FH · TSO'],[cat+'_csn','FC · CSN'],[cat+'_cso','FC · CSO'],['calendario','Somente calendário']];
   return [[cat+'_tsn','FH · TSN'],[cat+'_tso','FH · TSO'],['calendario','Somente calendário']];
 }
@@ -2108,6 +2118,7 @@ function openAcModal(i){
   $('#ac_tcds').value=f.tcds||''; $('#ac_assentos').value=f.assentos||'';
   $('#ac_enq').value=f.enq||'135.411(a)(1)'; $('#ac_obs').value=f.obs||'';
   $('#ac_mapa').checked=!!f.mapa;
+  $('#ac_apu').checked=!!f.apu;
   $('#acDelete').style.display = i!=null ? 'inline-block':'none';
   $('#acOverlay').classList.add('show');
 }
@@ -2120,7 +2131,8 @@ function saveAcModal(){
     assentos:$('#ac_assentos').value.trim(), enq:enq,
     sasc: enq.includes('(a)(2)'),
     obs:$('#ac_obs').value.trim(),
-    mapa: $('#ac_mapa').checked ? ($('#ac_mat').value.trim()||'aeronave') : null
+    mapa: $('#ac_mapa').checked ? ($('#ac_mat').value.trim()||'aeronave') : null,
+    apu: $('#ac_apu').checked
   };
   if(!rec.modelo){ toast('Informe o modelo'); return; }
   const _wasEdit=acEditIdx!=null;
