@@ -194,8 +194,8 @@ function seedAllAC(){
         if(d.tarefas) m.tarefas=d.tarefas;
         if(d.da) m.da=d.da;
         if(d.horasHist) m.horasHist=d.horasHist;
-        applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac);
-        persistMicca(ac);
+        applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac); restoreEmptyDA(m,ac);
+        persistMicca(ac); persistDA(ac);
         if($('#view-inicio').dataset.done) drawFleet();
       }
     }).catch(e=>console.error('seed get '+ac,e));
@@ -222,9 +222,10 @@ function subscribeAC(ac){
     if(d.grupos) m.grupos=d.grupos;
     if(d.baixas) m.baixas=d.baixas;
     if(d.horasHist) m.horasHist=d.horasHist;
-    applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac);
-    persistMicca(ac);
-    if(ac===STATE.currentAC){ STATE.contadores=m.contadores; STATE.tarefas=m.tarefas; renderCounters(); renderTable(); }
+    applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac); restoreEmptyDA(m,ac);
+    const _daNovo=!!m._daPendente;
+    persistMicca(ac); persistDA(ac);
+    if(ac===STATE.currentAC){ STATE.contadores=m.contadores; STATE.tarefas=m.tarefas; renderCounters(); renderTable(); if(_daNovo){ try{ buildMapaSubtabs(); }catch(e){} } }
   });
 }
 // v67: o status do Firebase só aparece quando NÃO há conexão (aviso vermelho)
@@ -338,6 +339,27 @@ function persistMicca(ac){
       m._miccaAlvoN=0; })
     .catch(e=>{ SUPPRESS=false; console.error('micca '+ac,e); });
 }
+// v84: mapas que foram para a nuvem com a lista de DAs vazia (PR-FHN e PT-WHB, 31/07) recuperam
+// as abas de DA do Excel embutido. Só age quando NÃO há nenhuma aba; Boletins voltam vazios.
+function restoreEmptyDA(m, ac){
+  const S=window.JETFOR_ACMAPS&&window.JETFOR_ACMAPS[ac]; if(!m||!S||!S.da||!S.da.sheets) return false;
+  if(m.da && m.da.sheets && Object.keys(m.da.sheets).length) return false;
+  const da=JSON.parse(JSON.stringify(S.da));
+  Object.keys(da.sheets).forEach(k=>{ const sh=da.sheets[k];
+    if(/^(sb|bm)\d/.test(k) || /^BOLETI/i.test(sh.title||'')){ sh.rows=[]; delete sh.stale; } });
+  m.da=da; m._daPendente=true; return true;
+}
+function persistDA(ac){
+  const m=STATE.acmaps[ac]; if(!m||!m._daPendente||!ONLINE||!DB) return;
+  if(typeof podeAlterar==='function' && !podeAlterar('mapa',ac)) return;
+  SUPPRESS=true;
+  acDoc(ac).update({da:m.da, updatedAt:new Date().toISOString()})
+    .then(()=>{ SUPPRESS=false; m._daPendente=false;
+      const n=Object.keys(m.da.sheets).reduce((a,k)=>a+((m.da.sheets[k].rows||[]).length),0);
+      logAction('Recuperou abas de DA do Excel ('+ac+')', ac+' · '+Object.keys(m.da.sheets).length+' abas · '+n+' linhas · Boletins vazios');
+      if(ac===STATE.currentAC && typeof buildMapaSubtabs==='function'){ try{ buildMapaSubtabs(); }catch(e){} } })
+    .catch(e=>{ SUPPRESS=false; console.error('da '+ac,e); });
+}
 // v77: nos itens da MICCA já gravados, troca a "data de cumprimento ajustada" pela data real + data alvo
 function fixMiccaAlvo(m, ac){
   const M=window.JETFOR_MICCA&&window.JETFOR_MICCA[ac]; if(!M||!m) return;
@@ -379,7 +401,7 @@ function applyFullRebuild(m, ac){
   // preserva itens que existiam no banco e NÃO estão na planilha (criados/editados pelo usuário) — nada some
   Object.keys(byName).forEach(k=>{ (byName[k]||[]).forEach(extra=>{ if(extra) m.tarefas.push(extra); }); });
 }
-function migrateMapsFull(){ Object.keys(STATE.acmaps||{}).forEach(ac=>{ const m=STATE.acmaps[ac]; applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac); }); }
+function migrateMapsFull(){ Object.keys(STATE.acmaps||{}).forEach(ac=>{ const m=STATE.acmaps[ac]; applyMiccaReplace(m,ac); fixMiccaAlvo(m,ac); migrateEngineCounters(m); applyFullRebuild(m,ac); reclassIca(m); applyTaskPatch(m,ac); reclassGroups(m,ac); restoreEmptyDA(m,ac); }); }
 function buildCounterGroups(){
   const ac = (cur()&&cur().aeronave)||{};
   const nM = ac.nMotores!=null? ac.nMotores : 2;
