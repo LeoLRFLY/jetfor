@@ -671,6 +671,33 @@
   .hm .hm-menu button{font:inherit;font-size:13px;text-align:left;background:transparent;border:0;color:var(--hm-ink);padding:7px 10px;border-radius:6px;cursor:pointer}
   .hm .hm-menu button:hover{background:var(--hm-note)} .hm .hm-menu button.danger{color:var(--hm-od)}
   .hm .hm-tags{display:flex;gap:6px;flex-wrap:wrap}
+  /* v83: horas no card + janela Atualizar horas */
+  .hm .hm-hrs{display:flex;flex-direction:column;gap:6px;background:var(--hm-note);border-radius:8px;padding:8px 10px}
+  .hm .hm-hrs-v{font-family:var(--hm-mono);font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--hm-ink);display:flex;flex-wrap:wrap;gap:2px 14px}
+  .hm .hm-hrs-v>span{white-space:nowrap} .hm .hm-hrs-v b{font-weight:700}
+  .hm .hm-hrs-f{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .hm .hm-hrs-s{font-size:11px;color:var(--hm-muted)}
+  .hm .hm-hrbtn{font:inherit;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid var(--hm-sasc);color:var(--hm-sasc);background:var(--hm-surface);border-radius:6px;padding:5px 9px;cursor:pointer}
+  .hm .hm-hrbtn:hover{background:var(--hm-sasc);color:#fff}
+  .hrmodo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .hrmodo label{display:block;border:1px solid var(--line);border-radius:8px;padding:9px 10px;cursor:pointer;font-size:13px}
+  .hrmodo label.on{border-color:#2763A8;background:#E4EEF9}
+  .hrmodo small{display:block;font-size:11.5px;color:#5b6675;margin-top:2px;padding-left:20px}
+  .hrtab{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
+  .hrtab th,.hrtab td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  .hrtab thead th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#5b6675;font-weight:600}
+  .hrtab tbody th small{display:block;font-weight:400;font-size:11px;color:#5b6675}
+  .hrtab td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hrtab td.desce{color:var(--od);font-weight:700}
+  .hrtab input{width:100%;max-width:150px}
+  .hrrow{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .hrplano{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px}
+  .hrpt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#5b6675;font-weight:600;margin-bottom:6px}
+  .hrpl{font-size:13px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+  .hrd{color:#2E7D32;font-weight:600} .hrd.neg{color:var(--od)}
+  .hrerr{border-left-color:var(--od)!important;background:#fdecea!important;border-color:#f3c2bd!important;margin:0 0 10px!important}
+  .hrhist{font-size:12px;margin-top:6px} .hrhist ul{margin:6px 0 0;padding-left:18px} .hrhist li{margin-bottom:3px}
+  @media (max-width:560px){ .hrmodo{grid-template-columns:1fr} .hm .hm-hrs{flex-wrap:wrap} }
   .hm .hm-tag{font-size:11px;font-weight:600;letter-spacing:.03em;padding:2px 7px;border-radius:4px;background:var(--hm-note);color:var(--hm-muted)}
   .hm .hm-tag.sasc{background:var(--hm-sasc-bg);color:var(--hm-sasc)} .hm .hm-tag.mono{font-family:var(--hm-mono);font-weight:500}
   .hm .hm-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--hm-note)}
@@ -914,6 +941,7 @@
       </div>
       <div class="fld full"><label>Observação</label><textarea id="ac_obs"></textarea></div>
       <div class="fld full"><label><input type="checkbox" id="ac_mapa" style="width:auto;margin-right:6px">Esta aeronave tem mapa de manutenção (card clicável)</label></div>
+      <div class="fld full"><label><input type="checkbox" id="ac_apu" style="width:auto;margin-right:6px">Esta aeronave tem APU (horas próprias, lançadas à parte)</label></div>
     </div>
     <div class="mfoot">
       <button class="btn o" id="acDelete" style="color:var(--od)">🗑 Remover</button>
@@ -999,6 +1027,7 @@
 <script src="docs.js"></script>
 <script src="auditorias.js"></script>
 <script src="frota_lista.js"></script>
+<script src="horas.js"></script>
 <script src="perm.js"></script>
 <script src="excel.js"></script>
 <script>

@@ -16,6 +16,7 @@ window.PERM_TELAS = [
   {k:'inicio',   n:'Início',                       d:'Painel da frota', ac:true, so:'v'},
   {k:'mapa',     n:'Mapa de Manutenção',           d:'Tarefas, contadores, baixas, O.S., DA e cadastro de aeronaves', ac:true},
   {k:'freq',     n:'Atividades & Frequências',     d:'Resumo das tarefas', ac:true, so:'v'},
+  {k:'horas',    n:'Atualizar horas (card da aeronave)', d:'Botão no card da Início: lança horas, ciclos e pousos e soma a diferença em motores e hélices (APU à parte)', ac:true, ops:['e']},
   {k:'docsac',   n:'Documentos da aeronave',       d:'Anexos de cada aeronave', ac:true},
   {k:'geral',    n:'Pasta Geral',                  d:'Documentos da empresa'},
   {k:'listafrota',n:'Gestão da Frota (MGM 2.9)',   d:'Gerenciamento de Frota (EO / MGM 8.4.23): criar = incluir aeronave / emitir revisão; excluir = retirar da frota'},
@@ -27,15 +28,17 @@ window.PERM_TELAS = [
   {k:'logs',     n:'Registro de atividades',       d:'Só o modelo Admin', adm:true, so:'v'}
 ];
 window.PERM_OPS = ['v','c','e','x'];
+// quais colunas valem para cada tela (so:'v' = só ver; ops = lista própria)
+function permOpOk(t,o){ return t.ops ? t.ops.indexOf(o)>=0 : !(t.so && o!=='v'); }
 const _OPNOME = {v:'ver', c:'criar', e:'editar', x:'excluir'};
 
-function _permFull(){ const p={}; PERM_TELAS.forEach(t=>{ p[t.k]={v:true,c:!t.so,e:!t.so,x:!t.so}; }); return p; }
+function _permFull(){ const p={}; PERM_TELAS.forEach(t=>{ p[t.k]={v:true,c:permOpOk(t,'c'),e:permOpOk(t,'e'),x:permOpOk(t,'x')}; }); return p; }
 function _permOnly(keys, ops){
   const p={};
   PERM_TELAS.forEach(t=>{
     p[t.k]={v:false,c:false,e:false,x:false};
     if(t.adm) return;
-    if(keys==='*' || keys.indexOf(t.k)>=0) ops.forEach(o=>{ if(!(t.so && o!=='v')) p[t.k][o]=true; });
+    if(keys==='*' || keys.indexOf(t.k)>=0) ops.forEach(o=>{ if(permOpOk(t,o)) p[t.k][o]=true; });
   });
   return p;
 }
@@ -56,7 +59,7 @@ function permDoPerfil(perfil, isMaster){
   let p;
   if(perfil.perm && typeof perfil.perm==='object'){
     p=_permOnly([],[]);
-    PERM_TELAS.forEach(t=>{ if(t.adm) return; const s=perfil.perm[t.k]||{}; PERM_OPS.forEach(o=>{ p[t.k][o] = !(t.so&&o!=='v') && s[o]===true; }); });
+    PERM_TELAS.forEach(t=>{ if(t.adm) return; const s=perfil.perm[t.k]||{}; PERM_OPS.forEach(o=>{ p[t.k][o] = permOpOk(t,o) && s[o]===true; }); });
   } else if(perfil.papel==='editor') p=PERM_MODELOS.editor.p();
   else p=PERM_MODELOS.leitor.p();
   const acs = Array.isArray(perfil.acs) ? perfil.acs.map(permMat) : 'todas';
@@ -122,6 +125,8 @@ const PERM_GUARDS = {
   limparRodapes:      ()=>['mapa','x',_cur()],
   propagarCelula:     ()=>['mapa','e',_cur()],
   saveCountersCloud:  a=>['mapa','e',a[0]||_cur()],
+  // v83: atualizar horas pelo card da aeronave
+  horasSalvar:        a=>['horas','e',a[0]],
   // cadastro de aeronaves (cards da Início)
   openAcModal:        a=>['frota', a[0]==null?'c':'e'],
   saveAcModal:        ()=>['frota', (typeof acEditIdx!=='undefined' && acEditIdx!=null)?'e':'c'],
